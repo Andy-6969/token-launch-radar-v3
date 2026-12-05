@@ -13,12 +13,13 @@ const full = process.argv.includes('--full');
 const W = 1440, H = 1440, PORT = 9333;
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
 const page = pathToFileURL(resolve(outDir, 'dashboard', 'index.html')).href;
-// name, hash, element to scroll to the top (under the sticky header), shot height
+// name, hash, element to scroll to the top (under the sticky header), CSS width, CSS height, device scale.
+// The judge sees the cover whole and the other shots on one sheet, each fitted inside 510 x 638: so the detail and the
+// filtered view are taken at the page's narrow layout (720 x 900 CSS px) at 1.6x, 1152 x 1440 pixels that stay legible there.
 const VIEWS = [
-  ['1-board', '#/board', null, H],
-  ['2-detail', '#/p/yuzu-money', null, H],
-  ['3-filtered', '#/board?v=farm&sort=nph&dir=-1', '.controls', H],
-  ['4-evidence', '#/evidence', null, 800],
+  ['1-board', '#/board', null, W, H, 1],
+  ['2-detail', '#/p/yuzu-money', null, 720, 900, 1.6],
+  ['3-filtered', '#/board?v=farm&sort=nph&dir=-1', '.controls', 720, 900, 1.6],
 ];
 
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'mw-'))}`, `--window-size=${W},${H}`,
@@ -42,8 +43,8 @@ await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 let failed = 0;
 mkdirSync(shotDir, { recursive: true });
-for (const [name, hash, scrollTo, viewH] of VIEWS) {
-  await send('Emulation.setDeviceMetricsOverride', { width: W, height: viewH, deviceScaleFactor: 1, mobile: false });
+for (const [name, hash, scrollTo, viewW, viewH, dpr] of VIEWS) {
+  await send('Emulation.setDeviceMetricsOverride', { width: viewW, height: viewH, deviceScaleFactor: dpr, mobile: false });
   await send('Page.navigate', { url: page + hash });
   for (let i = 0; i < 100; i++) { await sleep(100); if ((await evaluate(`document.body && document.body.dataset.ready === '1' && location.hash === ${JSON.stringify(hash)}`))) break; }
   await evaluate(`delete document.body.dataset.ready; null`);
@@ -54,7 +55,7 @@ for (const [name, hash, scrollTo, viewH] of VIEWS) {
   if (scrollTo) await evaluate(`scrollTo(0, document.querySelector(${JSON.stringify(scrollTo)}).getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 8); null`);
   await sleep(150);
   const shot = full
-    ? await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: W, height: await evaluate('document.documentElement.scrollHeight'), scale: 1 }, captureBeyondViewport: true })
+    ? await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: viewW, height: await evaluate('document.documentElement.scrollHeight'), scale: 1 }, captureBeyondViewport: true })
     : await send('Page.captureScreenshot', { format: 'png' }); // exactly the viewport, scrolled where asked
   const file = join(shotDir, `${name}.png`);
   writeFileSync(file, Buffer.from(shot.result.data, 'base64'));

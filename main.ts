@@ -2,10 +2,10 @@
 //
 // Reads the sealed DefiLlama snapshot (/input/snapshot.json, or --input <file|dir>), runs the one model file the
 // dashboard also runs (dashboard/model.js, here inside node:vm), prices every protocol that records no token,
-// attaches a costed farm plan to each row (dashboard/farm.js), and writes:
+// attaches a costed farm plan to each row (dashboard/plan.js), and writes:
 //   /output/board.json   the ranked board the gate reads (rank 1 = highest implied value)
 //   /output/data.js      the snapshot and this run's board, so the page can refit and compare row by row
-//   /output/dashboard/   the page, copied as is;  /output/screenshots/  the three or four shots
+//   /output/dashboard/   the page, copied as is;  /output/screenshots/  the three shots (board, detail, filtered)
 //   /output/dossier.json written last with the kit's buildDossier, byte for byte what the scorer rebuilds
 // Outside the grader: MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json
 
@@ -39,7 +39,7 @@ const snapshot = JSON.parse(snapshotText);
 // the same two files the browser loads, run in one context: whatever the page shows comes from this code
 const ctx: Record<string, unknown> = {};
 vm.createContext(ctx);
-for (const file of ['model.js', 'farm.js']) vm.runInContext(readFileSync(join(here, 'dashboard', file), 'utf8'), ctx, { filename: file });
+for (const file of ['model.js', 'plan.js']) vm.runInContext(readFileSync(join(here, 'dashboard', file), 'utf8'), ctx, { filename: file });
 const { Mintwatch, Farm } = ctx as { Mintwatch: any; Farm: any };
 
 const radar = Mintwatch.radar(snapshot);

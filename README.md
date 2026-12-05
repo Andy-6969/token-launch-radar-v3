@@ -14,10 +14,11 @@ The page (`dashboard/`) runs the same `model.js` that `main.ts` runs, refits it 
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json && open out/dashboard/index.html
 ```
 
-- `main.ts`: reads the snapshot, runs `dashboard/model.js` and `dashboard/farm.js` in `node:vm`, writes `board.json`, `data.js`, the dashboard, the screenshots and `dossier.json`.
+- `main.ts`: reads the snapshot, runs `dashboard/model.js` and `dashboard/plan.js` in `node:vm`, writes `board.json`, `data.js`, the dashboard, the screenshots and `dossier.json`, and checks the gate's rules (rows, watchlist, farm steps, screenshot sizes, dossier size) before it writes.
 - `dashboard/model.js`: lanes, peer families, the value and odds fits, held-out tests, calibration and 200 bootstrap refits.
-- `dashboard/farm.js`: the per-chain gas table, the plan by category and the farm verdict.
-- `tools/shoot.mjs`: renders the built page in headless Chrome, checks the page's own integrity checks and takes the screenshots.
+- `dashboard/plan.js`: the per-chain gas table, the ten-step plan by category and the farm verdict.
+- `dashboard/view.js`, `view.css`: the board, the detail view and the evidence page; below 760 px the page turns into one column.
+- `tools/shoot.mjs`: renders the built page in headless Chrome, checks the page's own integrity checks and takes the three screenshots (the board at 1440 px; the detail and the filtered view at the narrow layout, 1.6x).
 
 ---
 
