@@ -19,6 +19,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot
 - `dashboard/plan.js`: the per-chain gas table, the ten-step plan by category and the farm verdict.
 - `dashboard/view.js`, `view.css`: the board, the detail view and the evidence page; below 760 px the page turns into one column.
 - `tools/shoot.mjs`: renders the built page in headless Chrome, checks the page's own integrity checks and takes the three screenshots (the board at 1440 px; the detail and the filtered view at the narrow layout, 1.6x).
+- `tools/shrink.py`: rewrites the three shots as 80-colour palette PNGs with every theme colour kept exact (no dithering), which takes the dossier from 1.13 MB to 0.44 MB with no visible change.
 
 ---
 
