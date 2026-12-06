@@ -134,7 +134,7 @@
       ['Size curve', `(${money(w.tvl)} / $100M)^${coef('size').toFixed(2)}: held-out miss falls to ${x2(V.steps[1].a)} and ${x2(V.steps[1].b)}`, x2(size)],
       ['Category · ' + esc(w.cat), V.use.includes('category') ? `shrunk by ${R.lam.value} pseudo-observations; kept on both tests` : 'tested, not kept', x2(cat)],
     ].concat(off < 1 ? [['Off-list share', 'DefiLlama files it under a parent; assumed, not fitted', x2(off)]] : []);
-    const steps = v.steps.map((s) => `<li><span class="n">${s.n}</span><div><span class="tg">${s.tag}</span><span class="cts"><span class="ct">COST ${s.cost ? '$' + s.cost.toFixed(2) : 'free'}</span><span class="ct">TIME ${s.min} min</span></span> <span class="tx">${esc(s.text)}</span></div></li>`).join('');
+    const steps = v.steps.map((s) => `<li><span class="n">${s.n}</span><div><span class="tg">${s.tag}</span><span class="cts"><span class="ct">COST ${s.cost ? '$' + s.cost.toFixed(2) : 'free'}</span><span class="ct">TIME ${s.min} min</span></span> <span class="tx">${esc(s.text)}</span><span class="tx-s">${esc(s.short)}</span></div></li>`).join('');
     const grid = v.grid.shares.map((sh, i) => `<tr><td class="l">${pct(sh, 1)}</td>${v.grid.deps.map((d, j) => `<td class="${sh === S.share && d === v.deposit ? 'on' : ''} ${v.grid.net[i][j] < 0 ? 'dn' : ''}">${money(v.grid.net[i][j])}</td>`).join('')}</tr>`).join('');
     $('#view').innerHTML = `<p class="crumb"><a href="#/board">← Board</a> / ${esc(w.name)}</p><div class="detail"><div class="col">
       <div class="card who k-who"><span class="rkl">#${w.rank} of ${rows.length} by implied value · rank ${w.rlo}–${w.rhi} across ${R.refits} bootstrap refits</span><h3>${esc(w.name)}</h3>

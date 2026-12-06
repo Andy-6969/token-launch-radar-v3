@@ -17,19 +17,22 @@
   function plan(row, s, exitDrop) {
     const kind = KIND[row.cat] || 'other', b = BOOK[kind], [chain, gas] = cheapest(row.chains), D = money(sizeOf(row, s)), N = row.name;
     const fill = (t) => t.replace(/\{D\}/g, D).replace(/\{N\}/g, N), tx = (n) => n * gas, exitAt = row.tvl * (1 + exitDrop);
-    const kyc = kind === 'rwa';
+    const kyc = kind === 'rwa', cut = `${(exitDrop * 100).toFixed(0)}%`;
+    // each step: [tag, the one line the narrow detail view shows whole, what board.json's full step adds, cost, minutes]
     return [
-      { tag: 'Wallet', text: `Make a fresh wallet on ${chain} for ${N} alone and withdraw about $5 of ${chain}'s gas token to it from an exchange.`, cost: CEX_FEE, min: 15 },
-      { tag: 'Check', text: `Open ${N} from its DefiLlama page (defillama.com/protocol/${row.slug}); match each contract you will approve against its docs${kyc ? ', then finish its KYC whitelist (ID and proof of address, 1-3 days to clear)' : ''}. Never sign from a link sent in a DM.`, cost: 0, min: kyc ? 40 : 10 },
-      { tag: 'Fund', text: `Move ${D} of ${b[0]} to ${chain}: a direct exchange withdrawal where one exists, otherwise the canonical bridge (allow 2-20 minutes).`, cost: CEX_FEE + tx(chain === 'Ethereum' ? 0 : 1), min: 15 },
-      { tag: 'Test', text: `Deposit $100 first and withdraw $50 of it, to prove the exit path works before the full amount goes in.`, cost: tx(3), min: 10 },
-      { tag: 'Core', text: fill(b[1]), cost: tx(b[2]), min: 15 },
-      { tag: 'Deepen', text: fill(b[3]), cost: tx(b[4]), min: 15 },
-      { tag: 'Cadence', text: `Touch the position once a week for ${s.weeks} weeks (claim, compound or top up), so the wallet shows steady use rather than one deposit.`, cost: tx(s.weeks), min: 8 * s.weeks },
-      { tag: 'Exit rule', text: `Withdraw if ${N}'s TVL prints below ${money(exitAt)} (${(exitDrop * 100).toFixed(0)}% from today's ${money(row.tvl)}, a week worse than 95% of this snapshot's protocols), if withdrawals pause, or if ${b[5]} shows up.`, cost: 0, min: 2 * s.weeks },
-      { tag: 'Ledger', text: `Log every transaction from the first one: date, hash, asset, amount and dollar value. A drop may ask the wallet to prove its history, and many places tax it as income on arrival.`, cost: 0, min: 20 },
-      { tag: 'Exit', text: `When the rule fires or the ${s.weeks}-week horizon ends, withdraw in full and send the funds back to the exchange or a cold wallet.`, cost: tx(2) + CEX_FEE, min: 15 },
-    ].map((st, i) => Object.assign(st, { n: i + 1, chain, gas, kind }));
+      ['Wallet', `New ${chain} wallet for this farm only; $5 gas from an exchange`, `, kept apart from every other ${N} position`, CEX_FEE, 15],
+      ['Check', kyc ? 'Match contracts to docs, then clear its KYC list (1-3 days)' : 'Open it from DefiLlama, match contracts to docs, no DM links',
+        `: defillama.com/protocol/${row.slug}${kyc ? '; KYC takes ID and proof of address' : ''}; never sign from a link sent in a DM`, 0, kyc ? 40 : 10],
+      ['Fund', `Move ${D} to ${chain}: exchange withdrawal, else canonical bridge`, ` (allow 2-20 minutes), as ${b[0]}`, CEX_FEE + tx(chain === 'Ethereum' ? 0 : 1), 15],
+      ['Test', 'Deposit $100, withdraw $50: prove the way out works first', ', before the full amount goes in', tx(3), 10],
+      ['Core', fill(b[1]), `; ${b[6]}`, tx(b[2]), 15],
+      ['Deepen', fill(b[3]), `, ${b[7]}`, tx(b[4]), 15],
+      ['Cadence', `Claim or compound once a week for ${s.weeks} weeks: steady use`, ', so the wallet shows more than one deposit', tx(s.weeks), 8 * s.weeks],
+      ['Exit rule', `Out if TVL prints below ${money(exitAt)} (${cut}) or withdrawals pause`,
+        `: ${cut} from today's ${money(row.tvl)} is a week worse than 95% of this snapshot's protocols; watch for ${b[5]}`, 0, 2 * s.weeks],
+      ['Ledger', 'Log date, hash, asset, amount and $ value of every transaction', ': a drop may ask the wallet to prove its history, and many places tax it as income on arrival', 0, 20],
+      ['Exit', `Rule fires or week ${s.weeks} ends: withdraw all to a cold wallet`, ' or back to the exchange', tx(2) + CEX_FEE, 15],
+    ].map(([tag, short, more, cost, min], i) => ({ tag, short, text: short + more + '.', cost, min, n: i + 1, chain, gas, kind }));
   }
 
   // the economics: what the drop is worth to this deposit, net of every fee, against a T-bill and your time.
@@ -54,29 +57,31 @@
     'Prediction Market': 'bets', RWA: 'rwa', 'RWA Lending': 'rwa', 'Basis Trading': 'basis', 'Staking Pool': 'stake', Restaking: 'stake',
     Chain: 'chain', Launchpad: 'launch', 'Risk Curators': 'vault', 'Onchain Capital Allocator': 'vault', Yield: 'vault', 'Yield Aggregator': 'vault',
     Farm: 'vault', Indexes: 'vault', 'Leveraged Farming': 'vault' };
+  // [asset, core, tx, deepen, tx, main risk, why core, why deepen]: the page's one-line step is the core or deepen line,
+  // board.json's full step adds its why
   const BOOK = {
-    lend: ['USDC', 'Supply {D} USDC to {N}\'s largest stablecoin market and leave it unborrowed: points accrue with no liquidation risk.', 2,
-      'If {N} scores borrowing too, borrow 20% of the deposit in another stablecoin and resupply it once; never loop a second time.', 3, 'a bad-debt event in one of its listed markets'],
-    cdp: ['ETH', 'Deposit {D} of collateral and mint {N}\'s stablecoin at a 300%+ collateral ratio, far from liquidation.', 3,
-      'Park the minted stablecoin in {N}\'s own savings or stability module so both sides of the position count.', 2, 'liquidation if the collateral falls by two thirds'],
-    lp: ['USDC + the pair asset', 'Add {D} of liquidity to {N}\'s deepest stablecoin or major pair, with a wide range so it stays in range for weeks.', 3,
-      'Route 3 swaps of about $50 through {N} in the first week, so the wallet shows trading as well as liquidity.', 3, 'impermanent loss on the volatile side of the pair'],
-    perps: ['USDC', 'Deposit {D} USDC as margin and make 2 round trips a week on majors at 1-2x leverage, sized so fees stay near 0.05% of the deposit a week.', 2,
-      'Keep a resting limit order on the book for a few days each week; maker volume is often weighted above taker.', 2, 'liquidation and funding costs on any open position'],
-    bets: ['USDC', 'Deposit {D} USDC and hold 3 to 5 small positions on liquid markets, no more than 10% of the deposit each.', 3,
-      'Provide liquidity on one market or place resting orders, which venues of this kind usually reward.', 2, 'markets resolving against you'],
-    rwa: ['USDC', 'Subscribe {D} USDC to {N}\'s main tokenized product once whitelisted, and hold the token in the same wallet.', 2,
-      'Post the product token where {N} lists a points boost (a money market or pool), one deployment only.', 2, 'redemption gates and issuer risk: read the offering terms'],
-    basis: ['USDC', 'Mint {N}\'s delta-neutral dollar with {D} USDC and stake it in the wrapper that earns points.', 3,
-      'Post the staked receipt where {N} lists a points multiplier, one deployment only.', 2, 'funding turning negative for weeks'],
-    stake: ['the asset it stakes', 'Stake {D} worth of the asset {N} takes through its own app, and keep the receipt token in the wallet.', 2,
-      'Delegate or restake the receipt only where {N} itself lists a boost.', 2, 'slashing and unbonding delays'],
-    chain: ['ETH or USDC', 'Bridge {D} to {N} through its canonical bridge and use two of its main apps: one swap, one lending supply.', 4,
-      'Return weekly and use one more app each time, so the activity spreads across the chain.', 2, 'a young bridge: send a test amount first'],
-    launch: ['the staking asset', 'Stake {D} in {N}\'s launch pool to earn allocation tickets for its upcoming sales.', 2,
-      'Join one sale with a small ticket to show participation; never chase a full allocation.', 2, 'sale tokens that list below their price'],
-    vault: ['USDC', 'Deposit {D} USDC into {N}\'s largest vault; note whether the receipt token keeps earning points when moved.', 2,
-      'Post the vault receipt where {N} lists a points boost (a money market or pool), one deployment only and never looped.', 2, 'strategy risk stacked on the protocols beneath the vault'],
+    lend: ['USDC', 'Supply {D} USDC to its top stable market, unborrowed', 2, 'If borrowing scores: borrow 20% once, resupply, no loop', 3,
+      'a bad-debt event in one of its listed markets', 'points accrue with no liquidation risk', 'in another stablecoin, so price moves cannot liquidate it'],
+    cdp: ['ETH', 'Deposit {D} collateral, mint at a 300%+ collateral ratio', 3, 'Park the minted stablecoin in its own savings module', 2,
+      'liquidation if the collateral falls by two thirds', 'far from liquidation', 'so both sides of the position count'],
+    lp: ['USDC + the pair asset', 'Add {D} wide-range liquidity to its deepest pair', 3, 'Route 3 swaps of about $50 through it in week one', 3,
+      'impermanent loss on the volatile side of the pair', 'a stablecoin or major pair that stays in range for weeks', 'so the wallet shows trading as well as liquidity'],
+    perps: ['USDC', '{D} margin, 2 round trips a week on majors at 1-2x', 2, 'Rest a limit order a few days a week: maker volume', 2,
+      'liquidation and funding costs on any open position', 'sized so fees stay near 0.05% of the deposit a week', 'which venues often weight above taker volume'],
+    bets: ['USDC', 'Hold 3-5 small positions from {D}, at most 10% each', 3, 'Provide liquidity or rest orders on one market', 2,
+      'markets resolving against you', 'on liquid markets only', 'which venues of this kind usually reward'],
+    rwa: ['USDC', 'Once whitelisted, subscribe {D} USDC to its main product', 2, 'Post the product token where it lists a points boost', 2,
+      'redemption gates and issuer risk: read the offering terms', 'hold the token in this wallet', 'in a money market or pool, one only'],
+    basis: ['USDC', 'Mint its delta-neutral dollar with {D}, stake it', 3, 'Post the staked receipt where it lists a multiplier', 2,
+      'funding turning negative for weeks', 'in the wrapper that earns points', 'one deployment only'],
+    stake: ['the asset it stakes', 'Stake {D} through its own app, keep the receipt', 2, 'Restake the receipt only where it lists a boost', 2,
+      'slashing and unbonding delays', 'the receipt token stays in this wallet', 'never through a third party it does not name'],
+    chain: ['ETH or USDC', 'Bridge {D} in; one swap and one lending supply', 4, 'Come back weekly and use one more app each time', 2,
+      'a young bridge: send a test amount first', 'through its canonical bridge, on two of its main apps', 'so the activity spreads across the chain'],
+    launch: ['the staking asset', 'Stake {D} in its launch pool for sale tickets', 2, 'Join one sale with a small ticket, never a full one', 2,
+      'sale tokens that list below their price', 'tickets earn allocation in its upcoming sales', 'enough to show participation'],
+    vault: ['USDC', 'Deposit {D} USDC into its largest vault', 2, 'Post the receipt where it lists a points boost', 2,
+      'strategy risk stacked on the protocols beneath the vault', 'note whether the receipt keeps earning points when moved', 'in one money market or pool, never looped'],
   };
   BOOK.other = BOOK.vault;
 
